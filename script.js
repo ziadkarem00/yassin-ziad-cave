@@ -1,381 +1,242 @@
-/* ============================================
-   YASSIN & ZIAD'S TREE FORT - SCRIPT
-   Passcode Lock + Photo Viewer + Music
-   ============================================ */
-
-// =============================================
-// PASSCODE LOCK
-// =============================================
-const lockScreen = document.getElementById('lockScreen');
-const mainSite = document.getElementById('mainSite');
-const passcodeInput = document.getElementById('passcodeInput');
-const passcodeBtn = document.getElementById('passcodeBtn');
-const lockError = document.getElementById('lockError');
-
-const CORRECT_DATES = ['23-8-2024', '23-08-2024'];
-
-function attemptUnlock() {
-    const entered = passcodeInput.value.trim();
-
-    if (CORRECT_DATES.includes(entered)) {
-        lockScreen.classList.add('unlocked');
-        mainSite.classList.add('visible');
-        lockError.textContent = '';
-        console.log('🔓 Cave unlocked!');
-
-        // Try to auto-play music
-        const bgMusic = document.getElementById('bg-music');
-        const vinyl = document.getElementById('vinyl');
-        if (bgMusic) {
-            bgMusic.play().then(() => {
-                if (vinyl) vinyl.classList.add('spinning');
-                isMusicPlaying = true;
-                console.log('🎵 Music auto-started');
-            }).catch(() => {
-                console.log('🔇 Auto-play blocked — click vinyl to start');
-            });
-        }
-    } else {
-        passcodeInput.classList.add('shake');
-        lockError.textContent = '❌ Wrong Date! Try again!';
-        setTimeout(() => {
-            passcodeInput.classList.remove('shake');
-        }, 500);
-    }
+'use strict';
+const $ = id => document.getElementById(id);
+const db = new Map(memories.map(m => [m.id,m]));
+const storageKey = 'tree-fort-memory-machine-v2';
+const rare = m => /hidden\s+(?:sad\s+)?gem/i.test(m.caption);
+const defaults = {seen:[],favorites:[],notes:{},capsules:[],score:{correct:0,total:0},night:false,classic:false};
+let state = structuredClone(defaults);
+let storageOk = true;
+try {
+  const raw = JSON.parse(localStorage.getItem(storageKey) || 'null');
+  if(raw && typeof raw === 'object'){
+    for(const k of ['seen','favorites']) if(Array.isArray(raw[k])) state[k]=[...new Set(raw[k].filter(x=>db.has(x)))];
+    if(raw.notes && typeof raw.notes==='object') for(const [id,v] of Object.entries(raw.notes)) if(db.has(id)&&typeof v==='string') state.notes[id]=v.slice(0,1000);
+    if(Array.isArray(raw.capsules)) state.capsules=raw.capsules.filter(c=>c&&typeof c.id==='string'&&typeof c.text==='string'&&/^\d{4}-\d{2}-\d{2}$/.test(c.date)).map(c=>({id:c.id,text:c.text.slice(0,2000),date:c.date}));
+    if(raw.score && Number.isSafeInteger(raw.score.total) && Number.isSafeInteger(raw.score.correct) && raw.score.correct>=0 && raw.score.correct<=raw.score.total && raw.score.total>=0) state.score=raw.score;
+    state.night=raw.night===true;state.classic=raw.classic===true;
+  }
+}catch{storageOk=false;}
+function save(){
+  try{localStorage.setItem(storageKey,JSON.stringify(state));storageOk=true;return true;}
+  catch{storageOk=false;return false;}
 }
-
-passcodeBtn.addEventListener('click', attemptUnlock);
-passcodeInput.addEventListener('keydown', function (e) {
-    if (e.key === 'Enter') attemptUnlock();
+const initialCounts = ['normal','goofy','hidden'].map(mode=>[mode,memories.filter(m=>mode==='hidden'?rare(m):m.type===mode).length]);
+for(const [mode,count] of initialCounts) $(mode+'Total').textContent=count;
+let unlocked=false, current=null, mode='normal', history=[], rooms='machine', generation=0, busy=false;
+const decks=new Map(), failed=new Set();
+const audio=$('bgMusic');
+function setTheme(){
+  document.body.classList.toggle('night',state.night);document.body.classList.toggle('classic',state.classic);
+  $('theme').textContent=state.night?'☾':'☀';$('theme').setAttribute('aria-pressed',String(state.night));$('classic').setAttribute('aria-pressed',String(state.classic));
+}
+setTheme();
+$('theme').addEventListener('click',()=>{state.night=!state.night;setTheme();save();});
+$('classic').addEventListener('click',()=>{state.classic=!state.classic;setTheme();save();});
+function updateMusic(){
+  $('music').setAttribute('aria-pressed',String(!audio.paused));$('music').setAttribute('aria-label',audio.paused?'Play music':'Pause music');
+}
+audio.addEventListener('play',updateMusic);audio.addEventListener('pause',updateMusic);audio.addEventListener('error',()=>{$('music').setAttribute('title','Music unavailable');updateMusic();});
+$('music').addEventListener('click',async()=>{if(!unlocked)return;if(!audio.paused) audio.pause();else try{await audio.play();}catch{$('machineStatus').textContent='Music is unavailable right now.';}updateMusic();});
+$('lockForm').addEventListener('submit',e=>{
+  e.preventDefault();const val=$('date').value.trim();
+  if(!CORRECT_DATES.includes(val)){$('lockError').textContent='Not quite! Think back to the secret date.';$('date').focus();return;}
+  unlocked=true;$('lockError').textContent='';$('date').value='';$('lock').hidden=true;$('fort').hidden=false;
+  updateProgress();showRoom('machine');$('draw').focus();
 });
-
-// =============================================
-// CONFIGURATION
-// =============================================
-const totalNormalPhotos = 115;
-const totalGoofyPhotos = 92;
-
-// =============================================
-// STORY DATABASE
-// =============================================
-
-const normalStories = {
-    1: "المقابلة الاولى بين زياد كارم و بين كاي بينك مان ,يساسين احمد في الباص رايحين العين السخنة",
-    2: "المقابلة الاولى بين زياد كارم و بين كاي بينك مان ,يساسين احمد في الباص رايحين العين السخنة",
-    3: "المقابلة الاولى بين زياد كارم و بين كاي بينك مان ,يساسين احمد في الباص رايحين العين السخنة",
-    4: "لما قلعنا و جاهزين للبحر",
-    5: "لما قلعنا و جاهزين للبحر",
-    6: "بنجرب كاميرة الايفون 13",
-    7: "بنجرب كاميرة اللايفون 13",
-    8: "بنجرب كاميرة اللايفون 13",
-    9: "بنجرب كامبرة اللايفون 13",
-    10: "الصداقة في المصيف",
-    11: "الصداقة في المصيف",
-    12: "هيدين جيم :اول تجربة للكاميرةالديجيتال",
-    13: "تصوير فاجر بلكاميرة الديجيتال",
-    14: "تصوير فاجر بلكاميرة الديجيتال",
-    15: "تصوير فاجر بلكاميرة الديجيتال",
-    16: "Hidden Gem",
-    17: "تصوير فاجر بلكاميرة الديجيتال",
-    18: "فرق الطول الاستعراضي",
-    19: "فرق الطول الاستعراضي",
-    20: "فرق الطول الاستعراضي",
-    21: "فرق الطول الاستعراضي",
-    22: "فرق الطول الاستعراضي",
-    23: "الصداقة القوية جداً",
-    24: "الصداقة القوية جداً",
-    25: "الصداقة القوية جداً",
-    26: "الصداقة القوية جداً",
-    27: "Hidden Gem",
-    28: "بنحب بعض اوي",
-    29: "بنحب بعض اوي",
-    30: "بنحب بعض اوي",
-    31: "كيفية لعب بلياردو على طريقة زياد كارم",
-    32: "خروجة في وسط البلد احنا الالتنين بس",
-    33: "خروجة في وسط البلد احنا الالتنين بس",
-    34: "خروجة في وسط البلد احنا الالتنين بس ابيض واسود",
-    35: "زياد و يسين و بيدو لما كننا بناكل سوشي في السطح",
-    36: "زياد و يسين و بيدو لما كننا بناكل سوشي في السطح",
-    37: "زياد و يسين و بيدو لما كننا بناكل سوشي في السطح",
-    38: "زياد و يسين و بيدو لما كننا بناكل سوشي في السطح",
-    39: "AURA ON POINT",
-    40: "AURA ON POINT",
-    41: "AURA ON POINT",
-    42: "AURA ON POINT",
-    43: "لما زياد كارم كان تعبان وروحنا اكلنا بلبن ",
-    44: "لما زياد كمار كان تعبان وياسين جاله البيت عزمه على بيتزا",
-    45: "يوم مميز جداً في معرض الكتاب مع علي و شادي",
-    46: "صورة في اسانسير زياد كارم التعبان",
-    47: "لما كنا في اسانسير وليد في رمضان و كلنا بيتزا من الزعيم مع بقية الشلة",
-    48: "لما كنا في اسانسير وليد في رمضان و كلنا بيتزا من الزعيم مع بقية الشلة",
-    49: "لما كنا في اسانسير وليد في رمضان و كلنا بيتزا من الزعيم مع بقية الشلة",
-    50: "لما كنا في اسانسير وليد في رمضان و كلنا بيتزا من الزعيم مع بقية الشلة",
-    51: "لما كنا في اسانسير وليد في رمضان و كلنا بيتزا من الزعيم مع بقية الشلة",
-    52: "زياد كارم راح لياسين الكلية ة قدي معاه اليوم",
-    53: "حمام كلية ياسين",
-    54: "حمام كلية ياسين",
-    55: "حمام كلية ياسين",
-    56: "يوم جميل في الزمالك مع علي",
-    57: "لما روحنا نتفرج على فيلم فينوم الأخير",
-    58: "HIDDEN GEM",
-    59: "Important Video Call"
-};
-
-const goofyStories = {
-    1: "ياسين بياكل سندوتش في فاصل البحر",
-    2: "تدريجة الشعر السيئة",
-    3: "يخربيت الجمال وربنا",
-    4: "Chill Guy",
-    5: "Chill Guy",
-    6: "جيم و عضلات وعنده يخت و جيبات",
-    7: "زياد بياكل شيبسي",
-    8: "التفكير العميق",
-    9: "زياد بيشب شاي",
-    10: "زياد عامل نفسه زعلان",
-    11: "YVL",
-    12: "زياد عامل نفسه سرسجي",
-    13: "ياسين بيشرب سجاير في استارحة الكول سنتر",
-    14: "تدريجة زياد كارم الجديدة",
-    15: "زياد بيفلكس الطقم",
-    16: "زياد بيفلكس الطقم",
-    17: "ياسين في المستعمرة القناطر الخيرية الساعة 6 الصبح",
-    18: "ياسين في المستعمرة القناطر الخيرية الساعة 6 الصبح",
-    19: "ياسين في المستعمرة القناطر الخيرية الساعة 6 الصبح",
-    20: "ياسين في المستعمرة القناطر الخيرية الساعة 6 الصبح",
-    21: "ياسين في المستعمرة القناطر الخيرية الساعة 6 الصبح",
-    22: "ياسين في المستعمرة القناطر الخيرية الساعة 6 الصبح",
-    23: "ياسين في المستعمرة القناطر الخيرية الساعة 6 الصبح",
-    24: "ياسين في القناطر الخيرية مستني النجرسكو من الحرمين",
-    25: "ياسين في القناطر الخيرية مستني النجرسكو من الحرمين",
-    26: "ياسين في القناطر الخيرية مستني النجرسكو من الحرمين",
-    27: "إعادة إحياء فاشلة لصورة ياسين الايقونية",
-    28: "إعادة إحياء فاشلة لصورة ياسين الايقونية",
-    29: "اورا في شارع كلية زياد",
-    30: "اورا في شارع كلية زياد",
-    31: "اورا في شارع كلية زياد",
-    32: "اورا في شارع كلية زياد",
-    33: "اورا في شارع كلية زياد",
-    34: "ياسين ظاظا",
-    35: "ياسين ظاظا",
-    36: "ياسين ظاظا",
-    37: "ياسين في القناطر بيدي التحية",
-    38: "ياسين في القناطر بيدي التحية",
-    39: "ياسين في القناطر بيدي التحية",
-    40: "ياسين في القناطر بيدي التحية",
-    41: "ياسين في القناطر بيدي التحية",
-    42: "ياسين في القناطر بيدي التحية",
-    43: "ياسين في القناطر بيدي التحية",
-    44: "ياسين في القناطر بيدي التحية",
-    45: "الكارف فايب",
-    46: "الكارف فايب",
-    47: "الكارف فايب",
-    48: "الكارف فايب",
-    49: "Hidden Gem",
-    50: "الكارف فايب",
-    51: "ياسين في على عربية جد زياد كارم",
-    52: "ياسين على عربية جد زياد كارم",
-    53: "ياسين بيشرب هوت تشوكليت بلمرمشلو من بلبن",
-    54: "ياسين بيشرب هوت تشوكليت بلمرمشلو من بلبن",
-    55: "بيشرب سجارة في بلكونة زياد",
-    56: "ياسين و سجارة فايب في السينما هول",
-    57: "ياسين و سجارة فايب في السينما هول",
-    58: "ياسين و سجارة فايب في السينما هول",
-    59: "الكارف في السينما هول",
-    60: "الكارف في السينما هول",
-    61: "صورة مضحكة",
-    62: "صورة مضحكة",
-    63: "شيشة في وسط البلد",
-    64: "شيشة في وسط البلد",
-    65: "شيشة في وسط البلد",
-    66: "شيشة في وسط البلد",
-    67: "شيشة في وسط البلد",
-    68: "شيشة في وسط البلد",
-    69: "زياد اورا قدام باب شقته",
-    70: "حد ينزل الجيم",
-    71: "الصدمة",
-    72: "سبونجبوب",
-    73: "اصانصير",
-    74: "Cooking",
-    75: "Call while Cooking",
-    76: "عضلات",
-    77: "shhhhh",
-    78: "عرق العضلات",
-    79: "عذراً لا احدث النساء",
-    80: "Vamp",
-    81: "Hidden Gem",
-    82: "قهوة خلال الشغل",
-    83: "Hidden Sad Gem",
-    84: "ايسكريم",
-    85: "بتاع مسكر",
-    86: "Hidden Gem",
-    87: "النهاردة",
-    88: "سايبر ايرا",
-    89: "امتى شعري ييكبر",
-    90: "Swag Boi",
-    91: "The Real Chill Guy",
-    92: "سندوتش"
-};
-
-// =============================================
-// DEFAULT MESSAGES
-// =============================================
-const defaultMessages = {
-    normal: "🔓 Memory Unlocked",
-    goofy: "💀 Certified Crash Out Moment"
-};
-
-// =============================================
-// DOM ELEMENTS
-// =============================================
-const imageContainer = document.getElementById('imageContainer');
-const placeholder = document.getElementById('placeholder');
-const memoryImage = document.getElementById('memoryImage');
-const storyContainer = document.getElementById('storyContainer');
-const storyText = document.getElementById('storyText');
-
-// =============================================
-// MUSIC — Spinning Vinyl Toggle
-// =============================================
-const bgMusic = document.getElementById('bg-music');
-const vinyl = document.getElementById('vinyl');
-
-let isMusicPlaying = false;
-
-if (vinyl && bgMusic) {
-    vinyl.addEventListener('click', function () {
-        if (isMusicPlaying) {
-            bgMusic.pause();
-            vinyl.classList.remove('spinning');
-            isMusicPlaying = false;
-            console.log('🔇 Music paused');
-        } else {
-            bgMusic.play().then(() => {
-                vinyl.classList.add('spinning');
-                isMusicPlaying = true;
-                console.log('🎵 Music playing');
-            }).catch(err => {
-                console.warn('Music play blocked:', err);
-            });
-        }
-    });
+$('lockAgain').addEventListener('click',()=>{unlocked=false;generation++;quizGeneration++;busy=false;quizAnswered=true;$('nextQuestion').disabled=false;$('nextQuestion').textContent='Start round ⚡';$('quizPhoto').hidden=true;$('quizPrompt').hidden=false;$('quizPrompt').textContent='Ready for a certified crashout?';$('quizResult').textContent='';$('answers').replaceChildren();audio.pause();$('fort').hidden=true;$('lock').hidden=false;$('date').focus();});
+function showRoom(room){
+  if(!unlocked)return;rooms=room;
+  for(const btn of document.querySelectorAll('.room')){
+    const selected=btn.dataset.room===room;btn.classList.toggle('active',selected);
+    if(selected)btn.setAttribute('aria-current','page');else btn.removeAttribute('aria-current');
+    $(btn.dataset.room+'Page').hidden=!selected;
+  }
+  if(room==='archive')renderArchive();
+  if(room==='capsule')renderCapsules();
+  if(room==='arcade') updateScore();
 }
-
-// =============================================
-// PHOTO STATE
-// =============================================
-let lastNormalPhoto = null;
-let lastGoofyPhoto = null;
-
-// =============================================
-// MAIN FUNCTION: Unlock Memory
-// =============================================
-function unlockMemory(type) {
-    const isNormal = type === 'normal';
-    const totalPhotos = isNormal ? totalNormalPhotos : totalGoofyPhotos;
-    const stories = isNormal ? normalStories : goofyStories;
-    const folder = isNormal ? 'normal' : 'goofy';
-    const lastPhoto = isNormal ? lastNormalPhoto : lastGoofyPhoto;
-
-    let photoNumber;
-    if (totalPhotos > 1) {
-        do {
-            photoNumber = Math.floor(Math.random() * totalPhotos) + 1;
-        } while (photoNumber === lastPhoto);
-    } else {
-        photoNumber = 1;
+for(const btn of document.querySelectorAll('.room'))btn.addEventListener('click',()=>showRoom(btn.dataset.room));
+function pool(which=mode){
+  return memories.filter(m=>!failed.has(m.id)&&(which==='favorites'?state.favorites.includes(m.id):which==='hidden'?rare(m):m.type===which));
+}
+function shuffle(array){const a=[...array];for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];}return a;}
+function getDeck(){
+  const allowed=pool().map(m=>m.id);
+  let deck=decks.get(mode);
+  if(deck)deck=deck.filter(id=>allowed.includes(id));
+  if(!deck||!deck.length){
+    const unseen=allowed.filter(id=>!state.seen.includes(id));
+    deck=shuffle(unseen.length?unseen:allowed);
+    if(deck.length>1&&deck[deck.length-1]===current?.id)[deck[0],deck[deck.length-1]]=[deck[deck.length-1],deck[0]];
+  }
+  decks.set(mode,deck);return deck;
+}
+function showDeckCount(){const allowed=pool();const d=decks.get(mode);$('deckCount').textContent=(d?d.filter(id=>allowed.some(m=>m.id===id)).length:allowed.length)+' in deck';}
+function setMode(next,clear=true){
+  mode=next;generation++;busy=false;
+  for(const btn of document.querySelectorAll('.chip')){
+    const chosen=btn.dataset.mode===next;btn.classList.toggle('selected',chosen);btn.setAttribute('aria-pressed',String(chosen));
+  }
+  $('draw').textContent=mode==='goofy'?'⚡ Unlock crashout':mode==='hidden'?'◆ Discover a gem':mode==='favorites'?'♥ Open a favorite':'✦ Unlock memory';
+  if(clear){history=[];current=null;renderEmpty();}
+  $('draw').disabled=!pool().length;showDeckCount();$('machineStatus').textContent=pool().length?'No repeats until the current deck is finished.':mode==='favorites'?'Save a memory first with the heart.':'No memories available in this room.';
+}
+for(const btn of document.querySelectorAll('.chip'))btn.addEventListener('click',()=>setMode(btn.dataset.mode));
+function renderEmpty(){
+  $('memoryPhoto').hidden=true;$('memoryPhoto').removeAttribute('src');$('emptyScreen').hidden=false;$('rareBadge').hidden=true;
+  $('displayLabel').textContent='STANDBY';$('photoIndex').textContent='SINCE 2024';$('caption').textContent='When you find a memory, its original story appears right here.';
+  $('memoryNum').textContent='—';$('memoryTag').textContent='Awaiting discovery';$('note').value='';$('note').disabled=true;$('saveNote').disabled=true;
+  $('favorite').disabled=true;$('favorite').textContent='♡';$('favorite').setAttribute('aria-pressed','false');$('previous').disabled=true;
+}
+function updateProgress(){
+  $('globalProgress').textContent=state.seen.length+' / '+memories.length;
+  $('progressBar').style.width=(100*state.seen.length/memories.length)+'%';
+  $('rank').textContent=state.seen.length===memories.length?'Fort legend':state.seen.length>=50?'Chief archivist':state.seen.length>=10?'Memory hunter':'New adventurer';
+  $('favoriteTotal').textContent=state.favorites.length;$('archiveCount').textContent=state.seen.length+' found';
+  if(mode==='favorites'&&!busy)$('draw').disabled=!pool().length;
+}
+function loadImage(src){
+  return new Promise((resolve,reject)=>{
+    const im=new Image();let done=false;
+    const finish=ok=>{if(done)return;done=true;clearTimeout(timer);im.onload=null;im.onerror=null;ok?resolve(im):reject(new Error('Image unavailable'));};
+    const timer=setTimeout(()=>finish(false),12000);
+    im.onload=()=>finish(true);im.onerror=()=>finish(false);im.src=src;
+  });
+}
+function record(m){
+  if(!state.seen.includes(m.id)){state.seen.push(m.id);save();}
+  updateProgress();
+}
+function renderMemory(m){
+  current=m;record(m);
+  const img=$('memoryPhoto');img.src=m.src;img.alt=(m.type==='goofy'?'Crashout':'Memory')+' card '+m.num;img.hidden=false;$('emptyScreen').hidden=true;
+  img.classList.remove('reveal','crash');void img.offsetWidth;img.classList.add(m.type==='goofy'?'crash':'reveal');
+  $('rareBadge').hidden=!rare(m);$('displayLabel').textContent=m.type==='goofy'?'CRASHOUT / PLAY':'MEMORY / PLAY';$('photoIndex').textContent='#'+String(m.num).padStart(3,'0');
+  $('memoryNum').textContent=String(m.num).padStart(3,'0');$('caption').textContent=m.caption;$('memoryTag').textContent=rare(m)?'◆ Hidden gem':m.type==='goofy'?'⚡ Certified crashout':'✦ Memory unlocked';
+  $('note').value=state.notes[m.id]||'';$('note').disabled=false;$('saveNote').disabled=false;
+  $('favorite').disabled=false;updateFavorite();$('previous').disabled=!history.length;
+  $('machineStatus').textContent=rare(m)?'Rare memory discovered!':storageOk?'Memory discovered!':'Memory discovered (local storage unavailable).';
+}
+function updateFavorite(){
+  const loved=!!current&&state.favorites.includes(current.id);
+  $('favorite').textContent=loved?'♥':'♡';$('favorite').setAttribute('aria-pressed',String(loved));$('favorite').setAttribute('aria-label',loved?'Remove from favorites':'Add to favorites');
+}
+async function drawMemory(){
+  if(!unlocked||busy)return;
+  const deck=getDeck();
+  if(!deck.length){$('machineStatus').textContent='No memories available here yet.';return;}
+  const token=++generation;busy=true;$('draw').disabled=true;$('previous').disabled=true;
+  $('machineStatus').textContent='Tuning the memory machine…';
+  // A bounded attempt loop avoids endless retries if multiple assets are missing.
+  while(deck.length&&token===generation){
+    const id=deck.pop();const m=db.get(id);
+    try{
+      await loadImage(m.src);
+      if(token!==generation||!unlocked)return;
+      if(current&&current.id!==m.id)history.push(current.id);
+      renderMemory(m);break;
+    }catch{
+      if(token!==generation)return;
+      failed.add(id);
+      $('machineStatus').textContent='Skipped an unavailable photo.';
     }
-
-    if (isNormal) lastNormalPhoto = photoNumber;
-    else lastGoofyPhoto = photoNumber;
-
-    // *** CRUCIAL: photo (N).jpg format with space and parentheses ***
-    const imagePath = "assets/" + folder + "/photo (" + photoNumber + ").jpg";
-
-    imageContainer.classList.add('loading');
-    storyContainer.classList.remove('visible');
-
-    const img = new Image();
-    img.onload = function () {
-        placeholder.style.display = 'none';
-        memoryImage.classList.remove('hidden', 'fade-in');
-        memoryImage.src = imagePath;
-        void memoryImage.offsetWidth;
-        memoryImage.classList.add('fade-in');
-        imageContainer.classList.remove('loading');
-
-        const story = stories[photoNumber] || defaultMessages[type];
-        storyText.textContent = story;
-
-        setTimeout(() => {
-            storyContainer.classList.add('visible');
-        }, 300);
-
-        if (!isNormal) {
-            imageContainer.classList.add('shake');
-            setTimeout(() => imageContainer.classList.remove('shake'), 500);
-        }
-    };
-
-    img.onerror = function () {
-        // Photo missing — try a different one silently
-        imageContainer.classList.remove('loading');
-        console.warn('Skipped missing photo: ' + imagePath);
-        // Try again with a different number
-        unlockMemory(type);
-    };
-
-    img.src = imagePath;
+  }
+  if(token!==generation)return;
+  busy=false;$('draw').disabled=!pool().length;$('previous').disabled=!history.length;
+  if(!current||!pool().length)$('machineStatus').textContent='No more available photos. Try another room.';
+  showDeckCount();
 }
-
-// =============================================
-// KEYBOARD SHORTCUTS
-// =============================================
-document.addEventListener('keydown', function (e) {
-    if (e.key === 'n' || e.key === 'N') unlockMemory('normal');
-    if (e.key === 'g' || e.key === 'G') unlockMemory('goofy');
+$('draw').addEventListener('click',drawMemory);
+$('previous').addEventListener('click',async()=>{
+  if(!unlocked||busy||!history.length)return;
+  const token=++generation;busy=true;$('draw').disabled=true;$('previous').disabled=true;
+  while(history.length&&token===generation){
+    const m=db.get(history.pop());
+    try{await loadImage(m.src);if(token!==generation||!unlocked)return;renderMemory(m);break;}
+    catch{if(token!==generation)return;failed.add(m.id);}
+  }
+  if(token!==generation)return;busy=false;$('draw').disabled=!pool().length;$('previous').disabled=!history.length;showDeckCount();
 });
-
-// =============================================
-// BASMALA — Heart Animation on Click
-// =============================================
-const basmalaZone = document.getElementById('basmalaZone');
-const heartContainer = document.getElementById('heartContainer');
-const heartEmojis = ['❤️', '💖', '💕', '💗', '💝', '☕', '🦉', '🌹', '👑'];
-
-if (basmalaZone && heartContainer) {
-    basmalaZone.addEventListener('click', function (e) {
-        for (let i = 0; i < 8; i++) {
-            const heart = document.createElement('span');
-            heart.classList.add('floating-heart');
-            heart.textContent = heartEmojis[Math.floor(Math.random() * heartEmojis.length)];
-
-            const xOffset = (Math.random() - 0.5) * 200;
-            heart.style.left = (e.clientX + xOffset) + 'px';
-            heart.style.top = e.clientY + 'px';
-            heart.style.fontSize = (1.2 + Math.random() * 1.5) + 'rem';
-            heart.style.animationDelay = (Math.random() * 0.4) + 's';
-
-            heartContainer.appendChild(heart);
-            setTimeout(() => heart.remove(), 2500);
-        }
-        console.log('💖 Special thanks for Basmala!');
-    });
+$('favorite').addEventListener('click',()=>{
+  if(!current)return;
+  if(state.favorites.includes(current.id))state.favorites=state.favorites.filter(id=>id!==current.id);else state.favorites.push(current.id);
+  const ok=save();updateFavorite();updateProgress();showDeckCount();
+  $('machineStatus').textContent=ok?'Favorites updated.':'Updated for this session only.';
+});
+$('saveNote').addEventListener('click',()=>{if(!current)return;const text=$('note').value.trim();if(text)state.notes[current.id]=text;else delete state.notes[current.id];$('machineStatus').textContent=save()?'Saved to your local journal.':'Saved for this session only; storage unavailable.';});
+$('heartButton').addEventListener('click',e=>{
+  const rect=e.currentTarget.getBoundingClientRect();
+  for(let i=0;i<9;i++){const h=document.createElement('span');h.className='floating-heart';h.textContent=i%3?'♡':'♥';h.style.color=i%2?'#ef9b9c':'#ffdb78';h.style.left=rect.left+rect.width/2+(Math.random()-.5)*80+'px';h.style.top=rect.top+'px';h.style.animationDelay=i*35+'ms';$('hearts').append(h);setTimeout(()=>h.remove(),1900);}
+});
+function renderArchive(){
+  const value=$('archiveFilter').value,q=$('search').value.trim().toLocaleLowerCase();
+  const filtered=memories.filter(m=>state.seen.includes(m.id)&&(value==='all'||(value==='favorites'?state.favorites.includes(m.id):value==='hidden'?rare(m):m.type===value))&&(!q||(m.caption+' '+(state.notes[m.id]||'')).toLocaleLowerCase().includes(q)));
+  const cards=$('cards');cards.replaceChildren();
+  if(!filtered.length){const p=document.createElement('p');p.className='notice';p.textContent=state.seen.length?'Nothing matches this filter.':'Unlock a memory in the machine to begin collecting cards.';cards.append(p);return;}
+  for(const m of filtered){
+    const card=document.createElement('button');card.className='memory-card';card.type='button';
+    const img=document.createElement('img');img.className='card-photo';img.alt='Memory '+m.num;img.loading='lazy';img.src=m.src;
+    img.addEventListener('error',()=>{img.removeAttribute('src');img.alt='Photo unavailable';},{once:true});
+    const txt=document.createElement('span');txt.className='card-caption';txt.dir='auto';txt.textContent=m.caption;
+    const meta=document.createElement('span');meta.className='card-meta';meta.textContent=(rare(m)?'◆ GEM':m.type==='goofy'?'⚡ CRASHOUT':'✦ MEMORY')+' #'+m.num+(state.favorites.includes(m.id)?' ♥':'');
+    card.append(img,txt,meta);card.addEventListener('click',async()=>{
+      showRoom('machine');setMode(m.type);
+      const token=++generation;busy=true;$('draw').disabled=true;
+      try{await loadImage(m.src);if(token===generation&&unlocked){renderMemory(m);const deck=decks.get(mode);if(deck)decks.set(mode,deck.filter(id=>id!==m.id));}}
+      catch{if(token===generation)$('machineStatus').textContent='This photo is currently unavailable.';}
+      if(token===generation){busy=false;$('draw').disabled=!pool().length;showDeckCount();}
+    });cards.append(card);
+  }
 }
-
-// =============================================
-// CONSOLE WELCOME
-// =============================================
-console.log(`
-%c🦇 YASSIN & ZIAD'S TREE FORT 🦇
-%c━━━━━━━━━━━━━━━━━━━━━━━━━━
-Normal Photos: ${totalNormalPhotos}
-Goofy Photos: ${totalGoofyPhotos}
-━━━━━━━━━━━━━━━━━━━━━━━━━━
-Keyboard Shortcuts:
-  [N] - Unlock Memory
-  [G] - Crash Out
-  Click Vinyl - Toggle Music
-`,
-    'color: #ff0000; font-size: 20px; font-weight: bold;',
-    'color: #888; font-size: 12px;'
-);
+$('search').addEventListener('input',renderArchive);$('archiveFilter').addEventListener('change',renderArchive);
+let quizGeneration=0,lastQuiz=null,quizAnswered=true;
+function updateScore(){$('score').textContent=state.score.correct+' correct / '+state.score.total;}
+$('nextQuestion').addEventListener('click',async()=>{
+  const token=++quizGeneration;const next=$('nextQuestion');next.disabled=true;$('answers').replaceChildren();$('quizPhoto').hidden=true;$('quizPrompt').hidden=false;$('quizPrompt').textContent='Finding a legendary moment…';$('quizResult').textContent='';quizAnswered=false;
+  const playable=shuffle(memories.filter(m=>m.type==='goofy'&&!failed.has(m.id)&&m.id!==lastQuiz));let found=null;
+  for(const m of playable){try{await loadImage(m.src);if(token!==quizGeneration||!unlocked)return;found=m;break;}catch{if(token!==quizGeneration)return;failed.add(m.id);}}
+  if(token!==quizGeneration||!unlocked)return;
+  if(!found){$('quizPrompt').textContent='No photos are available for this round.';next.disabled=false;quizAnswered=true;return;}
+  lastQuiz=found.id;const choices=[found.caption,...shuffle([...new Set(memories.filter(m=>m.type==='goofy'&&m.caption!==found.caption).map(m=>m.caption))]).slice(0,3)];
+  $('quizPhoto').src=found.src;$('quizPhoto').hidden=false;$('quizPrompt').hidden=true;
+  for(const caption of shuffle(choices)){
+    const b=document.createElement('button');b.type='button';b.className='answer';b.dir='auto';b.textContent=caption;
+    b.addEventListener('click',()=>{
+      if(quizAnswered)return;quizAnswered=true;const correct=caption===found.caption;state.score.total++;if(correct)state.score.correct++;record(found);save();
+      for(const option of $('answers').children){option.disabled=true;if(option.textContent===found.caption)option.classList.add('correct');}
+      if(!correct)b.classList.add('wrong');
+      $('quizResult').textContent=correct?'Certified legend! +1 point.':'Not quite. The right context is highlighted.';
+      updateScore();next.disabled=false;next.textContent='Next round ⚡';
+    });$('answers').append(b);
+  }
+});
+function today(){
+  const d=new Date();return [d.getFullYear(),String(d.getMonth()+1).padStart(2,'0'),String(d.getDate()).padStart(2,'0')].join('-');
+}
+$('capsuleDate').min=today();
+function renderCapsules(){
+  const list=$('capsules');list.replaceChildren();
+  if(!state.capsules.length){const p=document.createElement('p');p.className='notice';p.textContent='No sealed notes yet.';list.append(p);return;}
+  for(const c of state.capsules){
+    const el=document.createElement('article');el.className='capsule';const heading=document.createElement('p');heading.className='eyebrow';heading.textContent=(c.date<=today()?'OPENED / ':'SEALED UNTIL / ')+c.date;
+    const p=document.createElement('p');p.dir='auto';p.textContent=c.date<=today()?c.text:'A memory waiting for its moment.';
+    el.append(heading,p);list.append(el);
+  }
+}
+$('capsuleForm').addEventListener('submit',e=>{
+  e.preventDefault();const date=$('capsuleDate').value,text=$('capsuleText').value.trim();
+  if(!text||!/^\d{4}-\d{2}-\d{2}$/.test(date)||date<today()){$('capsuleStatus').textContent='Choose today or a future date and write a note.';return;}
+  state.capsules.unshift({id:crypto.randomUUID?.()||String(Date.now()),date,text});const ok=save();$('capsuleForm').reset();$('capsuleStatus').textContent=ok?'Your note is sealed on this browser.':'Note only saved for this session; local storage unavailable.';renderCapsules();
+});
+$('export').addEventListener('click',()=>{
+  // Explicit export includes local notes, including sealed capsules; no data is transmitted.
+  const blob=new Blob([JSON.stringify({version:2,exportedAt:new Date().toISOString(),...state},null,2)],{type:'application/json'});
+  const url=URL.createObjectURL(blob),a=document.createElement('a');a.href=url;a.download='tree-fort-journal.json';document.body.append(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(url),1000);
+});
+document.addEventListener('keydown',e=>{
+  if(!unlocked||e.repeat||e.ctrlKey||e.metaKey||e.altKey||/^(INPUT|TEXTAREA|SELECT|BUTTON)$/.test(e.target.tagName))return;
+  const key=e.key.toLowerCase();
+  if(key==='n'||key==='g'){e.preventDefault();showRoom('machine');setMode(key==='n'?'normal':'goofy');drawMemory();}
+  if(key==='escape'&&rooms!=='machine')showRoom('machine');
+});
+updateProgress();setMode('normal');
