@@ -1,113 +1,123 @@
-<!doctype html>
-<html lang="en">
+<!DOCTYPE html>
+<html lang="ar" dir="ltr">
+
 <head>
-  <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-  <meta name="theme-color" content="#182d26">
-  <meta name="robots" content="noindex,nofollow">
-  <title>Yassin &amp; Ziad's Tree Fort · The Memory Machine</title>
-  <link rel="icon" href="assets/favicon.png">
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Cairo:wght@400;600;700&family=Fraunces:wght@500;700;900&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="style.css">
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Yassin & Ziad's Tree Fort</title>
+    <link rel="icon" type="image/png" href="assets/favicon.png">
+
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Luckiest+Guy&family=Cairo:wght@400;600;700&display=swap"
+        rel="stylesheet">
+
+    <meta name="robots" content="noindex,nofollow">
+    <link rel="stylesheet" href="style.css">
 </head>
+
 <body>
-  <div class="forest" aria-hidden="true"></div>
-  <main class="lock" id="lock">
-    <form class="door" id="lockForm">
-      <div class="door-top"><span class="stamp">TREE FORT CLUB</span><span class="stamp">EST. 2024</span></div>
-      <div class="lock-emblem" aria-hidden="true"><span>✦</span><span>⌂</span><span>✦</span></div>
-      <p class="eyebrow">The place only we understand</p>
-      <h1>Yassin <span>&amp;</span> Ziad's<br>Tree Fort</h1>
-      <p class="door-copy">A cabin full of stories, crashouts, and treasures.</p>
-      <label for="date">The secret date</label>
-      <div class="date-row">
-        <input id="date" name="date" placeholder="DD-M-YYYY" maxlength="10" autocomplete="off" inputmode="text" required>
-        <button class="pill mint" type="submit">Enter <span aria-hidden="true">→</span></button>
-      </div>
-      <p class="error" id="lockError" role="alert"></p>
-      <small>Just like the old fort, the date is a fun ritual, not a security lock.</small>
-    </form>
-  </main>
-  <main class="fort" id="fort" hidden>
-    <header class="topbar">
-      <div class="brand"><span class="brand-icon" aria-hidden="true">⌂</span><div><span class="eyebrow">Y&amp;Z · EST. 2024</span><h1>The Tree Fort</h1></div></div>
-      <div class="top-actions">
-        <button id="theme" class="icon-btn" aria-label="Toggle night mode" aria-pressed="false" title="Toggle night mode">☀</button>
-        <button id="music" class="vinyl-btn" aria-label="Play music" aria-pressed="false" title="Toggle original music"><img src="assets/music-vinyl.png" alt=""><span>Vinyl</span></button>
-        <button id="lockAgain" class="icon-btn" aria-label="Return to entrance" title="Return to entrance">↩</button>
-      </div>
-    </header>
-    <section class="intro" aria-labelledby="club-title">
-      <div><p class="eyebrow"><span class="status-dot"></span> The clubhouse is open</p><h2 id="club-title">The Memory Machine<span>.</span></h2><p>Pick a room. Find a lost moment. Keep the good stuff.</p></div>
-      <div class="progress-ticket"><span class="eyebrow">Discovery log</span><strong id="globalProgress">0 / 154</strong><div class="meter"><i id="progressBar"></i></div><small id="rank">New adventurer</small></div>
-    </section>
-    <nav class="rooms" aria-label="Fort rooms">
-      <button class="room active" data-room="machine" aria-current="page"><span class="room-num">01</span><span class="room-symbol">✷</span><span>Memory machine<small>Rediscover the good stuff</small></span></button>
-      <button class="room" data-room="archive"><span class="room-num">02</span><span class="room-symbol">▤</span><span>Archive<small>Your collected cards</small></span></button>
-      <button class="room" data-room="arcade"><span class="room-num">03</span><span class="room-symbol">⚡</span><span>Crashout arcade<small>Guess the context</small></span></button>
-      <button class="room" data-room="capsule"><span class="room-num">04</span><span class="room-symbol">✉</span><span>Time capsule<small>Letters to future us</small></span></button>
-    </nav>
-    <section class="room-page active" id="machinePage" aria-labelledby="machineTitle">
-      <div class="machine">
-        <div class="machine-header"><div><span class="eyebrow">Memory Machine / MK-II</span><h2 id="machineTitle">Choose your adventure</h2></div><span class="machine-light" aria-hidden="true">● ● ●</span></div>
-        <div class="chips" id="modes" aria-label="Memory collections">
-          <button data-mode="normal" aria-pressed="true" class="chip selected">✦ Memories <small id="normalTotal"></small></button>
-          <button data-mode="goofy" aria-pressed="false" class="chip">⚡ Crashouts <small id="goofyTotal"></small></button>
-          <button data-mode="hidden" aria-pressed="false" class="chip">◆ Hidden gems <small id="hiddenTotal"></small></button>
-          <button data-mode="favorites" aria-pressed="false" class="chip">♥ Favorites <small id="favoriteTotal"></small></button>
+
+    <!-- ==============================
+         PASSCODE LOCK SCREEN
+         ============================== -->
+    <div class="lock-screen" id="lockScreen">
+        <div class="lock-box">
+            <div class="lock-icon">🔐</div>
+            <h1 class="lock-title">Yassin & Ziad's<br>Tree Fort</h1>
+            <p class="lock-subtitle">Enter the Secret Date to open the cave!</p>
+            <div class="lock-input-wrap">
+                <input type="text" id="passcodeInput" aria-label="Secret date" class="lock-input" placeholder="DD-M-YYYY" maxlength="10"
+                    autocomplete="off">
+            </div>
+            <button class="lock-btn" id="passcodeBtn">⚔️ Open the Cave! ⚔️</button>
+            <p class="lock-error" id="lockError" role="alert"></p>
         </div>
-        <div class="display-shell">
-          <div class="display-top"><span id="displayLabel">STANDBY / 01</span><span id="photoIndex">SINCE 2024</span></div>
-          <div class="display" id="display">
-            <div class="empty-screen" id="emptyScreen"><div class="screen-emblem">✦</div><strong>Insert a memory.</strong><span>Press the big button below to discover one.</span></div>
-            <img id="memoryPhoto" alt="Selected memory" hidden>
-            <span class="rare-badge" id="rareBadge" hidden>◆ HIDDEN GEM</span>
-          </div>
-          <div class="display-bottom"><span>● READY</span><span id="deckCount">Deck ready</span></div>
+    </div>
+
+    <!-- ==============================
+         MAIN SITE (hidden until unlocked)
+         ============================== -->
+    <div class="site" id="mainSite">
+
+        <!-- Hidden audio -->
+        <audio id="bg-music" src="assets/song.mp3" loop preload="none"></audio>
+
+        <!-- Spinning Vinyl — top right -->
+        <img src="assets/music-vinyl.png" alt="Toggle Music" class="vinyl" id="vinyl" role="button" tabindex="0" aria-pressed="false">
+
+        <!-- Photo Screen — inside BMO -->
+        <div class="screen" id="imageContainer">
+            <div class="placeholder" id="placeholder">
+                <span class="placeholder-icon">🎮</span>
+                <span class="placeholder-text">Press a button!</span>
+            </div>
+            <img alt="Memory" id="memoryImage" class="photo hidden">
         </div>
-        <div class="machine-controls">
-          <button class="pill secondary" id="previous" disabled aria-label="Previous memory">← Back</button>
-          <button class="pill gold" id="draw"><span aria-hidden="true">✦</span> Unlock memory</button>
-          <button class="pill secondary heart" id="favorite" disabled aria-pressed="false" aria-label="Add to favorites">♡</button>
+
+        <!-- Story Text — over scroll -->
+        <div class="story" id="storyContainer">
+            <p class="story-text" id="storyText" dir="auto" aria-live="polite"></p>
         </div>
-        <p class="machine-hint" id="machineStatus" role="status">No repeats until the deck is finished.</p>
-      </div>
-      <aside class="field-notes" aria-labelledby="notesTitle">
-        <span class="eyebrow">Field notes / no. <span id="memoryNum">—</span></span>
-        <h2 id="notesTitle">Every photo has a story.</h2>
-        <div class="paper">
-          <p id="caption" dir="auto">When you find a memory, its original story appears right here.</p>
-          <span class="note-tag" id="memoryTag">Awaiting discovery</span>
-        </div>
-        <label for="note">Your own caption or note <small>(saved on this browser)</small></label>
-        <textarea id="note" dir="auto" rows="4" maxlength="1000" placeholder="Add a detail you never want to forget..." disabled></textarea>
-        <button class="pill mint" id="saveNote" disabled>Save to journal</button>
-        <button id="heartButton" class="text-btn" type="button">Send a little love ♡</button>
-      </aside>
-    </section>
-    <section class="room-page" id="archivePage" hidden>
-      <div class="panel"><div class="section-heading"><div><span class="eyebrow">02 / Collection</span><h2>Memory archive</h2><p>Collected cards, favorites and the original stories.</p></div><span class="seal" id="archiveCount">0 found</span></div>
-        <div class="archive-tools"><label class="sr-only" for="search">Search captions and notes</label><input id="search" placeholder="Search a memory…" dir="auto"><label class="sr-only" for="archiveFilter">Filter cards</label><select id="archiveFilter"><option value="all">All discovered</option><option value="normal">Memories</option><option value="goofy">Crashouts</option><option value="hidden">Hidden gems</option><option value="favorites">Favorites</option></select></div>
-        <div id="cards" class="cards"></div>
-      </div>
-    </section>
-    <section class="room-page" id="arcadePage" hidden>
-      <div class="panel arcade"><div class="section-heading"><div><span class="eyebrow">03 / Arcade</span><h2>Guess the context.</h2><p>Which caption belongs to this legendary moment?</p></div><span class="seal" id="score">0 correct / 0</span></div>
-        <div class="quiz-grid"><div class="quiz-photo"><img alt="Mystery memory" id="quizPhoto" hidden><p id="quizPrompt">Ready for a certified crashout?</p></div><div><div id="answers" class="answers"></div><p id="quizResult" role="status"></p><button class="pill gold" id="nextQuestion">Start round ⚡</button></div></div>
-      </div>
-    </section>
-    <section class="room-page" id="capsulePage" hidden>
-      <div class="panel"><div class="section-heading"><div><span class="eyebrow">04 / Time Capsule</span><h2>Dear future us.</h2><p>Leave a little note for another day. Stored only on this browser, not shared or encrypted.</p></div><span class="seal">SEALED NOTES</span></div>
-        <form id="capsuleForm" class="capsule-form"><label for="capsuleDate">Open on</label><input type="date" id="capsuleDate" required><label for="capsuleText">A letter to the future</label><textarea id="capsuleText" dir="auto" rows="5" maxlength="2000" required placeholder="What will we laugh about in a year?"></textarea><button class="pill mint" type="submit">Seal this note ✉</button></form><p role="status" id="capsuleStatus"></p><div id="capsules" class="capsules"></div>
-      </div>
-    </section>
-    <footer class="footer"><span>Made for the moments that matter.</span><div><button class="text-btn" id="export">Export my local journal</button><a href="https://www.instagram.com/ya66iin" target="_blank" rel="noopener noreferrer">Instagram ↗</a><button id="classic" class="text-btn" aria-pressed="false">Classic backdrop</button></div></footer>
-    <audio id="bgMusic" src="assets/song.mp3" loop preload="none"></audio>
-  </main>
-  <div id="hearts" aria-hidden="true"></div>
-  <script src="memories.js"></script>
-  <script src="script.js"></script>
+
+        <!-- Invisible Click Zones -->
+        <button type="button" class="zone zone-memory" id="btnNormal" aria-label="Unlock a memory"></button>
+        <button type="button" class="zone zone-goofy" id="btnGoofy" aria-label="Unlock a goofy memory"></button>
+        <a class="zone zone-instagram"
+            href="https://www.instagram.com/ya66iin?utm_source=ig_web_button_share_sheet&igsh=ZDNlZDc0MzIxNw=="
+            target="_blank" rel="noopener noreferrer" aria-label="Yassin on Instagram"></a>
+        <button type="button" class="zone zone-basmala" id="basmalaZone" aria-label="Special thanks for Basmala"></button>
+        <button type="button" class="zone zone-journal" id="journalOpen" aria-label="Open the Tree Fort journal" title="Open the Tree Fort journal"><span>Journal</span></button>
+
+        <!-- Heart container -->
+        <div id="heartContainer"></div>
+
+    </div>
+
+
+    <dialog class="journal" id="journal" aria-labelledby="journalTitle">
+        <header class="journal-heading">
+            <div><small>Y&amp;Z · SECRET STASH</small><h2 id="journalTitle">The Fort Journal</h2></div>
+            <button class="ink-button close-journal" id="journalClose" aria-label="Close journal">×</button>
+        </header>
+        <p class="journal-count" id="journalCount">0 / 154 memories discovered</p>
+        <nav class="journal-tabs" aria-label="Journal pages">
+            <button class="ink-button" type="button" data-page="collection" aria-pressed="true">Collection</button>
+            <button class="ink-button" type="button" data-page="notes" aria-pressed="false">Notes</button>
+            <button class="ink-button" type="button" data-page="quiz" aria-pressed="false">Crashout</button>
+            <button class="ink-button" type="button" data-page="capsule" aria-pressed="false">Capsule</button>
+        </nav>
+        <section id="collectionPage" class="journal-page">
+            <div class="journal-actions"><button class="ink-button" id="drawGem">Hidden gem</button><button class="ink-button" id="drawFavorite">Favorite</button><button class="ink-button" id="previousMemory">Previous</button></div>
+            <label for="archiveSearch">Find a discovered memory</label><input id="archiveSearch" placeholder="Search captions or your notes">
+            <label for="archiveFilter">Show</label><select id="archiveFilter"><option value="all">All discoveries</option><option value="favorites">Favorites</option><option value="normal">Memories</option><option value="goofy">Goofy</option><option value="hidden">Hidden gems</option></select>
+            <ul id="archiveList" class="journal-list"></ul>
+        </section>
+        <section id="notesPage" class="journal-page" hidden>
+            <p id="currentStory">Draw a memory before writing a note.</p>
+            <button class="ink-button" id="favoriteToggle" aria-pressed="false" disabled>♡ Save favorite</button>
+            <label for="memoryNote">Your note</label><textarea id="memoryNote" maxlength="1000" rows="4" disabled></textarea>
+            <button class="ink-button" id="saveNote" disabled>Save note</button><p class="journal-local">Notes and favorites stay on this browser.</p>
+        </section>
+        <section id="quizPage" class="journal-page" hidden>
+            <p id="quizScore">0 correct / 0</p>
+            <img class="quiz-photo" id="quizPicture" alt="Guess the context" hidden>
+            <div id="quizAnswers" class="journal-actions"></div>
+            <p id="quizResult" aria-live="polite"></p>
+            <button class="ink-button" id="quizNext">Start round</button>
+        </section>
+        <section id="capsulePage" class="journal-page" hidden>
+            <form id="capsuleForm"><label for="capsuleDate">Open on</label><input id="capsuleDate" type="date" required>
+                <label for="capsuleText">A note for the future</label><textarea id="capsuleText" rows="3" maxlength="2000" required></textarea>
+                <button class="ink-button" type="submit">Seal note</button>
+            </form><ul id="capsuleList" class="journal-list"></ul><p class="journal-local">Local reminder only; not encrypted.</p>
+        </section>
+        <footer class="journal-foot"><button class="ink-button" id="nightToggle" aria-pressed="false">Night mode</button><button class="ink-button" id="exportJournal">Export</button><button class="ink-button" id="relock">Lock cave</button></footer>
+        <p id="journalStatus" role="status"></p>
+    </dialog>
+
+    <script src="memories.js"></script>
+    <script src="script.js"></script>
 </body>
+
 </html>
