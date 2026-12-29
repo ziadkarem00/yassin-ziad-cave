@@ -1,9 +1,5 @@
-# Apply the upgrade
+# Original artwork restoration
 
-This is a drop-in code overlay for the original repository. It does not include or replace any of the existing image, illustration or audio assets. Keep the existing assets/ folder unchanged.
+The original desktop and mobile backgrounds and original console composition are now the default again. New functionality is isolated in the optional in-world Journal. This upgrade changes HTML, CSS, JavaScript and documentation/tests only. The original `assets/` directory and `memories.js` manifest are unchanged.
 
-1. Create a new branch from main in the yassin-ziad-cave repository.
-2. Extract this archive into the repository root, replacing index.html, script.js and style.css; add the new memories.js, README.md, APPLY.md and tests/smoke.cjs.
-3. Preview the branch using the existing static hosting setup. Review on desktop and mobile before merging; the live production site remains unchanged until the branch is merged/deployed.
-
-Validation: JavaScript syntax checks and DOM interaction tests passed; actual Chromium browser tests used synthetic image placeholders, verified 59 unique normal cards, favorites, archive, quiz, local notes, time capsule and responsive widths (320px and 390px). The actual gallery file paths were matched against all 154 committed photo filenames. The original binary media and live Vercel hosting were not tested in this preview.
+Use the existing repository and static Vercel project. Preview the branch before promoting; no different hosting project, gallery upload or public access change is required. Existing browser data retains the same storage key and memory IDs.
